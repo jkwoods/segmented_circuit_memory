@@ -386,20 +386,30 @@ impl<F: ArkPrimeField> MemBuilder<F> {
 
     // initialize memory
     // note: if you plan on writing to an addr (not stack), it must be initialized
+
     pub fn init(&mut self, addr: usize, vals: Vec<F>, tag: usize) {
+        self.init_with_time(0, addr, vals, tag);
+    }
+
+    pub fn init_with_time(&mut self, time: usize, addr: usize, vals: Vec<F>, tag: usize) {
         let ty = self.mem_spaces.get(&tag).unwrap();
         assert!(!ty.is_stack());
         let sr = ty.tag();
 
+        assert_eq!(vals.len(), ty.elem_len(), "Element not correct length");
+
+        if (time != 0) && (time > self.ts) {
+            self.ts = time + 1;
+        }
+
         assert_ne!(addr, 0);
         self.max_addr = max(self.max_addr, addr);
 
-        assert_eq!(vals.len(), ty.elem_len(), "Element not correct length");
         assert!(!self.mem.contains_key(&(addr, sr)));
         //assert!((addr as u64) < (1_u64 << 32));
 
         let elem = MemElem::new(
-            F::ZERO,
+            F::from(time as u64),
             F::from(addr as u64),
             vals.clone(),
             F::from(sr as u64),
@@ -1848,6 +1858,37 @@ pub fn sample_challenges(ic_cmts: &[N2], ro_consts: ROConstants<E1>) -> [N1; 2] 
         scalar_as_base::<E2>(hasher.squeeze(250)),
         scalar_as_base::<E2>(hasher.squeeze(250)),
     ] // num hash bits from nova
+}
+
+pub trait Extractable<F: ArkPrimeField> {
+    fn extract(&mut self, extract_to: &mut MemBuilder<F>);
+}
+
+impl<F: ArkPrimeField> Extractable<F> for MemBuilder<F> {
+    fn extract(&mut self, extract_to: &mut MemBuilder<F>) {
+        let mut priv_fs: Vec<MemElem<F>> = self.priv_fs.clone().into_values().collect();
+        let mut pub_fs: Vec<MemElem<F>> = self.pub_fs.clone().into_values().collect();
+
+        priv_fs.sort_by(|a, b| a.addr.partial_cmp(&b.addr).unwrap());
+        pub_fs.sort_by(|a, b| a.addr.partial_cmp(&b.addr).unwrap());
+
+        for fs in vec![priv_fs, pub_fs] {
+            for MemElem {
+                time,
+                addr,
+                vals,
+                sr,
+            } in fs
+            {
+                extract_to.init_with_time(
+                    ark_to_u64(&time) as usize,
+                    ark_to_u64(&addr) as usize,
+                    vals,
+                    ark_to_u64(&sr) as usize,
+                );
+            }
+        }
+    }
 }
 
 #[cfg(test)]
