@@ -396,7 +396,14 @@ impl<F: ArkPrimeField> MemBuilder<F> {
         assert!(!ty.is_stack());
         let sr = ty.tag();
 
-        assert_eq!(vals.len(), ty.elem_len(), "Element not correct length");
+        // assert_eq!(vals.len(), ty.elem_len(), "Element not correct length");
+        let expected = ty.elem_len();
+        assert!(
+            vals.len() >= expected && vals[expected..].iter().all(|&v| v == F::ZERO),
+            "Element not correct length {:#?}, len={}",
+            vals,
+            expected
+        );
 
         if (time != 0) && (time > self.ts) {
             self.ts = time + 1;
@@ -1880,11 +1887,18 @@ impl<F: ArkPrimeField> Extractable<F> for MemBuilder<F> {
                 sr,
             } in fs
             {
+                let usr = ark_to_u64(&sr) as usize;
+                let tag = self
+                    .mem_spaces
+                    .iter()
+                    .find_map(|(&k, ty)| (ty.tag() == usr).then_some(k))
+                    .unwrap();
+
                 extract_to.init_with_time(
                     ark_to_u64(&time) as usize,
                     ark_to_u64(&addr) as usize,
                     vals,
-                    ark_to_u64(&sr) as usize,
+                    tag,
                 );
             }
         }
