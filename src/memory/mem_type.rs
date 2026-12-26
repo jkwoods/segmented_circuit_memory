@@ -1,3 +1,5 @@
+#[cfg(feature = "circuit")]
+use crate::bellpepper::*;
 use crate::utils::*;
 use ::serde::{Deserialize, Serialize};
 use ark_serialize::*;
@@ -159,11 +161,13 @@ impl Valid for MemType {
 }
 
 //nova elt
+#[cfg(feature = "circuit")]
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct ICCmt {
     v: Vec<N2>,
 }
 
+#[cfg(feature = "circuit")]
 impl ICCmt {
     pub fn new(v: Vec<N2>) -> Self {
         Self { v }
@@ -174,6 +178,7 @@ impl ICCmt {
     }
 }
 
+#[cfg(feature = "circuit")]
 impl CanonicalSerialize for ICCmt {
     #[inline]
     fn serialize_with_mode<W: Write>(
@@ -203,6 +208,7 @@ impl CanonicalSerialize for ICCmt {
     }
 }
 
+#[cfg(feature = "circuit")]
 impl CanonicalDeserialize for ICCmt {
     #[inline]
     fn deserialize_with_mode<R: Read>(
@@ -221,6 +227,7 @@ impl CanonicalDeserialize for ICCmt {
     }
 }
 
+#[cfg(feature = "circuit")]
 impl Valid for ICCmt {
     #[inline]
     fn check(&self) -> Result<(), SerializationError> {

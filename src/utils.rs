@@ -1,9 +1,13 @@
 use ark_ff::{BigInteger256, PrimeField};
+#[cfg(feature = "circuit")]
 use ark_r1cs_std::{
     alloc::AllocVar, boolean::Boolean, eq::EqGadget, fields::fp::FpVar, fields::FieldVar,
 };
+#[cfg(feature = "circuit")]
 use ark_relations::gr1cs::{ConstraintSystemRef, SynthesisError};
 use ark_serialize::{CanonicalDeserialize, CanonicalSerialize, Valid};
+
+#[cfg(feature = "circuit")]
 use nova_snark::traits::Engine;
 use std::collections::HashMap;
 //use rustc_hash::FxHashMap;
@@ -17,11 +21,19 @@ impl<P: PrimeField<BigInt = BigInteger256> + CanonicalSerialize + CanonicalDeser
 {
 }
 
-// we have to hardcode these, unfortunately
-pub(crate) type E1 = nova_snark::provider::Bn256EngineKZG;
-pub(crate) type E2 = nova_snark::provider::GrumpkinEngine;
-pub(crate) type N1 = <E1 as Engine>::Scalar;
-pub(crate) type N2 = <E2 as Engine>::Scalar;
+#[inline]
+pub fn ark_to_u64<A: ArkPrimeField<BigInt = BigInteger256>>(ark_ff: &A) -> u64 {
+    // ark F -> ark BigInt
+    let b = ark_ff.into_bigint();
+
+    let limbs: [u64; 4] = b.0;
+
+    assert_eq!(limbs[1], 0);
+    assert_eq!(limbs[2], 0);
+    assert_eq!(limbs[3], 0);
+
+    limbs[0]
+}
 
 pub fn logmn(mn: usize) -> usize {
     match mn {
@@ -34,8 +46,10 @@ pub fn new_hash_map<K, V>() -> HashMap<K, V> {
     HashMap::new() //FxHashMap::with_hasher(Default::default())
 }
 
+#[cfg(feature = "circuit")]
 type ShiftPowers<F> = Vec<FpVar<F>>;
 
+#[cfg(feature = "circuit")]
 fn get_shift_powers<F: PrimeField>(bits: usize) -> ShiftPowers<F> {
     let mut shift_powers = vec![FpVar::one(); 254 / bits];
     let mut power = FpVar::constant(F::from(1u64 << bits));
@@ -47,6 +61,7 @@ fn get_shift_powers<F: PrimeField>(bits: usize) -> ShiftPowers<F> {
 }
 
 // from eli
+#[cfg(feature = "circuit")]
 pub fn chunk_cee<F: ArkPrimeField>(
     cond: &Boolean<F>,
     l_vals: &[FpVar<F>],
@@ -65,6 +80,7 @@ pub fn chunk_cee<F: ArkPrimeField>(
     Ok(())
 }
 
+#[cfg(feature = "circuit")]
 pub fn chunk_ee<F: ArkPrimeField>(
     l_vals: &[FpVar<F>],
     r_vals: &[FpVar<F>],
@@ -74,6 +90,7 @@ pub fn chunk_ee<F: ArkPrimeField>(
     Ok(())
 }
 
+#[cfg(feature = "circuit")]
 pub fn chunk_cee_zero<F: ArkPrimeField>(
     cond: &Boolean<F>,
     l_vals: &[FpVar<F>],
@@ -88,6 +105,7 @@ pub fn chunk_cee_zero<F: ArkPrimeField>(
     Ok(())
 }
 
+#[cfg(feature = "circuit")]
 pub fn chunk_ee_zero<F: ArkPrimeField>(
     l_vals: &[FpVar<F>],
     bits: usize,
@@ -129,6 +147,7 @@ fn evals<F: PrimeField>(x: &[F]) -> Vec<F> {
     evals
 }
 
+#[cfg(feature = "circuit")]
 pub fn horners<F: PrimeField>(coeffs: &[FpVar<F>], x: &FpVar<F>) -> FpVar<F> {
     let num_c = coeffs.len();
 
@@ -144,6 +163,7 @@ pub fn horners<F: PrimeField>(coeffs: &[FpVar<F>], x: &FpVar<F>) -> FpVar<F> {
     horners
 }
 
+#[cfg(feature = "circuit")]
 pub fn custom_ge<F: ArkPrimeField>(
     l: &FpVar<F>,
     g: &FpVar<F>,

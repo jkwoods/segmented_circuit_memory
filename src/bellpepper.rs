@@ -1,3 +1,4 @@
+pub use crate::utils::ark_to_u64;
 use ark_ff::{BigInteger256, Field as arkField, PrimeField as ArkPrimeField};
 use ark_r1cs_std::{
     alloc::{AllocVar, AllocationMode},
@@ -15,8 +16,15 @@ use nova_snark::frontend::{
     num::AllocatedNum, ConstraintSystem, LinearCombination, SynthesisError as bpSynthesisError,
 };
 use nova_snark::traits::circuit::StepCircuit;
+use nova_snark::traits::Engine;
 use rayon::prelude::*;
 use std::sync::Arc;
+
+// we have to hardcode these, unfortunately
+pub(crate) type E1 = nova_snark::provider::Bn256EngineKZG;
+pub(crate) type E2 = nova_snark::provider::GrumpkinEngine;
+pub(crate) type N1 = <E1 as Engine>::Scalar;
+pub(crate) type N2 = <E2 as Engine>::Scalar;
 
 pub trait AllocIoVar<V: ?Sized, A: arkField>: Sized + AllocVar<V, A> {
     /// Allocates a new input/output pair of type `Self` in the `ConstraintSystem`
@@ -68,20 +76,6 @@ pub fn nova_to_ark_field<N: NovaPrimeField<Repr = Repr<32>>, A: ArkPrimeField>(n
 
     // bytes -> ark F
     A::from_le_bytes_mod_order(b.inner())
-}
-
-#[inline]
-pub fn ark_to_u64<A: ArkPrimeField<BigInt = BigInteger256>>(ark_ff: &A) -> u64 {
-    // ark F -> ark BigInt
-    let b = ark_ff.into_bigint();
-
-    let limbs: [u64; 4] = b.0;
-
-    assert_eq!(limbs[1], 0);
-    assert_eq!(limbs[2], 0);
-    assert_eq!(limbs[3], 0);
-
-    limbs[0]
 }
 
 #[inline]

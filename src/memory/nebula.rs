@@ -1,6 +1,8 @@
-use crate::bellpepper::{ark_to_nova_field, ark_to_u64, nova_to_ark_field, AllocIoVar};
+#[cfg(feature = "circuit")]
+use crate::bellpepper::*;
 use crate::memory::mem_type::*;
 use crate::utils::*;
+#[cfg(feature = "circuit")]
 use ark_r1cs_std::{
     alloc::AllocVar,
     boolean::Boolean,
@@ -8,9 +10,11 @@ use ark_r1cs_std::{
     fields::{fp::FpVar, FieldVar},
     GR1CSVar,
 };
+#[cfg(feature = "circuit")]
 use ark_relations::gr1cs::{ConstraintSystemRef, SynthesisError};
 use ark_serialize::{CanonicalDeserialize, CanonicalSerialize};
 use itertools::multiunzip;
+#[cfg(feature = "circuit")]
 use nova_snark::{
     gadgets::utils::scalar_as_base,
     provider::{hyperkzg::Commitment, incremental::Incremental},
@@ -22,14 +26,30 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use std::{cmp::max, path::Path};
 
-#[derive(
-    Clone, Debug, PartialEq, Eq, Serialize, Deserialize, CanonicalSerialize, CanonicalDeserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, CanonicalSerialize, CanonicalDeserialize)]
 pub struct MemElem<F: ArkPrimeField> {
     time: F,
     addr: F,
     vals: Vec<F>,
     sr: F,
+}
+
+impl<F: ArkPrimeField> serde::Serialize for MemElem<F> {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::Error;
+        let mut b = Vec::new();
+        self.serialize_compressed(&mut b)
+            .map_err(S::Error::custom)?;
+        s.serialize_bytes(&b)
+    }
+}
+
+impl<'de, F: ArkPrimeField> serde::Deserialize<'de> for MemElem<F> {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+        let b = <Vec<u8> as serde::Deserialize>::deserialize(d)?;
+        Self::deserialize_compressed(&b[..]).map_err(D::Error::custom)
+    }
 }
 
 impl<F: ArkPrimeField> MemElem<F> {
@@ -80,6 +100,7 @@ impl<F: ArkPrimeField> MemElem<F> {
     }
 }
 
+#[cfg(feature = "circuit")]
 #[derive(Clone, Debug)]
 pub struct MemElemWires<F: ArkPrimeField> {
     pub time: FpVar<F>,
@@ -88,6 +109,7 @@ pub struct MemElemWires<F: ArkPrimeField> {
     pub sr: FpVar<F>,
 }
 
+#[cfg(feature = "circuit")]
 impl<F: ArkPrimeField> MemElemWires<F> {
     pub fn print_vals(&self) {
         println!(
@@ -147,6 +169,7 @@ impl<F: ArkPrimeField> MemElemWires<F> {
 
 // builds the witness for RunningMem
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(bound = "")]
 pub struct MemBuilder<F: ArkPrimeField> {
     // bookeeping
     mem: HashMap<(usize, usize), MemElem<F>>,
@@ -166,6 +189,10 @@ pub struct MemBuilder<F: ArkPrimeField> {
 }
 
 impl<F: ArkPrimeField> MemBuilder<F> {
+    pub fn pub_fs(&self) -> &HashMap<usize, MemElem<F>> {
+        &self.pub_fs
+    }
+
     pub fn new(mut mem_tags_sizes: Vec<MemType>) -> Self {
         let max_elem_len = mem_tags_sizes
             .iter()
@@ -497,6 +524,7 @@ impl<F: ArkPrimeField> MemBuilder<F> {
         self.cond_write(true, addr, vals, tag)
     }
 
+    #[cfg(feature = "circuit")]
     fn ic_to_ram(
         &self,
         ic_gen: &Incremental<E1, E2>,
@@ -698,6 +726,7 @@ impl<F: ArkPrimeField> MemBuilder<F> {
     }
 
     // consumes the mem builder object
+    #[cfg(feature = "circuit")]
     pub fn new_running_mem<P: AsRef<Path>>(
         mut self,
         ro_consts: ROConstants<E1>,
@@ -884,9 +913,8 @@ impl<F: ArkPrimeField> MemBuilder<F> {
     }
 }
 
-#[derive(
-    Clone, Debug, PartialEq, Eq, Serialize, Deserialize, CanonicalSerialize, CanonicalDeserialize,
-)]
+#[cfg(feature = "circuit")]
+#[derive(Clone, Debug, PartialEq, Eq, CanonicalSerialize, CanonicalDeserialize)]
 pub struct RunningMem<F: ArkPrimeField> {
     priv_is: Vec<MemElem<F>>,
     pub_is: Vec<MemElem<F>>,
@@ -917,6 +945,27 @@ pub struct RunningMem<F: ArkPrimeField> {
     stack_ptrs: Vec<F>,
 }
 
+#[cfg(feature = "circuit")]
+impl<F: ArkPrimeField> serde::Serialize for RunningMem<F> {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::Error;
+        let mut b = Vec::new();
+        self.serialize_compressed(&mut b)
+            .map_err(S::Error::custom)?;
+        s.serialize_bytes(&b)
+    }
+}
+
+#[cfg(feature = "circuit")]
+impl<'de, F: ArkPrimeField> serde::Deserialize<'de> for RunningMem<F> {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+        let b = <Vec<u8> as serde::Deserialize>::deserialize(d)?;
+        Self::deserialize_compressed(&b[..]).map_err(D::Error::custom)
+    }
+}
+
+#[cfg(feature = "circuit")]
 #[derive(Clone, Debug)]
 pub struct RunningMemWires<F: ArkPrimeField> {
     // for multiple calls in one CS
@@ -948,6 +997,7 @@ pub struct RunningMemWires<F: ArkPrimeField> {
     prev_ts_m1: FpVar<F>,
 }
 
+#[cfg(feature = "circuit")]
 impl<F: ArkPrimeField> RunningMem<F> {
     pub fn get_dummy(&self) -> Self {
         Self {
@@ -1838,6 +1888,7 @@ impl<F: ArkPrimeField> RunningMem<F> {
 }
 
 // deterministic
+#[cfg(feature = "circuit")]
 pub fn sample_challenges(ic_cmts: &[N2], ro_consts: ROConstants<E1>) -> [N1; 2] {
     let mut hasher = <E1 as Engine>::RO::new(ro_consts);
     for c in ic_cmts {
